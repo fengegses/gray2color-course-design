@@ -1,0 +1,13 @@
+{
+    // 修复 Pylance "无法解析导入 numpy" 报错:
+    // 此前工作区未配置解释器,Pylance 回退到系统 Python(/usr/bin/python3,未装 numpy),
+    // 导致工作区外的脚本(如 /tmp/canvas_check/smoke.py)误报。
+    // 这里把默认解释器指向项目 .venv(已安装 numpy 2.5.5 等项目依赖)。
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+
+    // 冒烟脚本运行时通过 sys.path.insert 注入 src 目录,Pylance 静态分析看不到;
+    // 显式加入分析搜索路径,使 gray2color.* 导入也能正确解析。
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/src"
+    ]
+}

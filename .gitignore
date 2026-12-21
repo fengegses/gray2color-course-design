@@ -1,3 +1,4 @@
 output/
 data/raw/images/
 __pycache__/
+data/processed/pairs/
