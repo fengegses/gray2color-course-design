@@ -17,17 +17,31 @@ from gray2color.color.rgb_xyz_lab import rgb_to_lab
 
 
 def resize_pair(rgb, size):
-    """将 RGB 图像缩放到指定的正方形尺寸 (size, size)。
+    """将 RGB 图像等比缩放并居中填充到正方形尺寸 (size, size)(letterbox)。
 
-    使用双线性插值 (INTER_LINEAR),在缩放的同时保持平滑,
-    常用于把不同尺寸的样本统一到网络所需的输入分辨率。
+    处理逻辑:
+    1. 以长边为基准计算缩放比例 scale = size / max(h, w),
+       等比缩小图像,保持原始宽高比(矩形图不会被拉伸变形);
+    2. 缩放后用 INTER_AREA 插值,缩小场景下混叠最少;
+    3. 创建全零画布,把缩放结果居中放入,短边方向留黑边填充。
 
     :param rgb: 输入 RGB 图像,(H, W, 3) 数组
     :param size: 目标边长(正方形)
-    :return: 缩放后的 (size, size, 3) 图像
+    :return: 填充后的 (size, size, 3) 图像,dtype 与输入一致
     """
-    # cv2.resize 的参数顺序为 (宽, 高),此处宽高相同故直接传 (size, size)
-    return cv2.resize(rgb, (size, size), interpolation=cv2.INTER_LINEAR)
+    h, w = rgb.shape[:2]
+    # 以长边为基准:保证缩放后两个方向都不超过 size,且比例不变
+    scale = size / max(h, w)
+    nh, nw = int(round(h * scale)), int(round(w * scale))
+    # 缩小用 INTER_AREA,避免 INTER_LINEAR 在大幅缩小时的混叠
+    resized = cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_AREA)
+
+    # 全零画布(与输入同 dtype),缩放结果居中放置
+    canvas = np.zeros((size, size, 3), dtype=resized.dtype)
+    y0 = (size - nh) // 2
+    x0 = (size - nw) // 2
+    canvas[y0:y0 + nh, x0:x0 + nw] = resized
+    return canvas
 
 
 def random_photometric(rgb, rng):
