@@ -2,5 +2,10 @@ output/
 data/raw/images/
 __pycache__/
 data/
+.venv
+.pytest_cache
+.vscode
 /系统架构和模块技术拆解图汇总
 /after-first-push
+
+*.zip
