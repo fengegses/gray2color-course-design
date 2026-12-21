@@ -1,7 +1,7 @@
 output/
 data/raw/images/
 __pycache__/
-data/
+/data/
 .venv
 .pytest_cache
 .vscode
