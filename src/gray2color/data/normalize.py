@@ -5,7 +5,9 @@
 
 - 归一化:将原始 LAB 分量映射到 [-1, 1] 区间,便于神经网络训练;
 - 反归一化:将网络输出的 [-1, 1] 区间数值还原为原始 LAB 取值范围,
-  以便后续转换回 RGB 进行可视化或评估。
+  以便后续转换回 RGB 进行可视化或评估;
+- Z-score 归一化/反归一化:基于数据集统计量(均值/标准差)的标准化,
+  统计量由 scripts/compute_data_stats.py 生成,两者严格互逆。
 """
 
 import numpy as np
@@ -87,3 +89,38 @@ def denormalize_ab(ab):
     ab = np.asarray(ab, dtype=np.float32)
     # 逆缩放: [-1, 1] -> [-AB_LIMIT, AB_LIMIT]
     return ab * AB_LIMIT
+
+
+def zscore_normalize(x, mean, std):
+    """Z-score 标准化: x_norm = (x - mean) / std。
+
+    与 Min-Max 归一化(固定映射到 [-1, 1])不同, Z-score 基于数据集
+    统计量把数据变为均值 0、标准差 1 的分布, 保留原始分布形状,
+    是神经网络训练常用的预处理方式。
+
+    参数:
+        x:   待归一化数组(如 LAB 的 L/a/b 通道)。
+        mean: 该通道的数据集均值(来自 configs/data_stats.json)。
+        std:  该通道的数据集标准差。
+
+    返回:
+        归一化后的 float32 数组。
+    """
+    x = np.asarray(x, dtype=np.float32)
+    # max(std, 1e-6) 防止常数通道 std=0 导致除零
+    return ((x - mean) / max(std, 1e-6)).astype(np.float32)
+
+
+def zscore_denormalize(x, mean, std):
+    """Z-score 反归一化: x = x_norm * std + mean(严格逆变换)。
+
+    参数:
+        x:   归一化后的数组。
+        mean: 该通道的数据集均值。
+        std:  该通道的数据集标准差。
+
+    返回:
+        还原后的 float32 数组(与 zscore_normalize 互逆)。
+    """
+    x = np.asarray(x, dtype=np.float32)
+    return (x * std + mean).astype(np.float32)
