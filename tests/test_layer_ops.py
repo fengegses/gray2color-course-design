@@ -95,7 +95,7 @@ def test_duplicate_layer_copies_props():
                   visible=False, opacity=0.8, blend_mode="overlay")
     dup = duplicate_layer(orig)
     assert dup.name == "Red copy"
-    assert dup.visible == False
+    assert dup.visible is False
     assert dup.opacity == 0.8
     assert dup.blend_mode == "overlay"
     # 自定义名称同样生效
@@ -116,6 +116,23 @@ def test_remove_layer_returns_new_list():
     assert [l.name for l in result] == ["a", "c"]
     assert len(layers) == 3  # 原列表未被修改
     assert layers[1] is b  # 原列表元素仍是同一批对象
+
+
+def test_remove_layer_out_of_range_raises():
+    """越界索引抛 ValueError(含负索引与超上限)。"""
+    layers = [_layer(2, 2, 0.5)]
+    with pytest.raises(ValueError):
+        remove_layer(layers, 1)
+    with pytest.raises(ValueError):
+        remove_layer(layers, -1)
+
+
+def test_remove_layer_can_empty():
+    """允许删到空列表。"""
+    layers = [_layer(2, 2, 0.5), _layer(2, 2, 0.6)]
+    result = remove_layer(remove_layer(layers, 0), 0)
+    assert result == []
+    assert len(layers) == 2  # 原列表仍在
 
 
 # ============================================================
@@ -234,23 +251,6 @@ def test_set_layer_props_invalid_values_raise():
         set_layer_props(orig, blend_mode="multiply")
     with pytest.raises(ValueError):
         set_layer_props(orig, blend_mode="")
-
-
-def test_remove_layer_out_of_range_raises():
-    """越界索引抛 ValueError(含负索引与超上限)。"""
-    layers = [_layer(2, 2, 0.5)]
-    with pytest.raises(ValueError):
-        remove_layer(layers, 1)
-    with pytest.raises(ValueError):
-        remove_layer(layers, -1)
-
-
-def test_remove_layer_can_empty():
-    """允许删到空列表。"""
-    layers = [_layer(2, 2, 0.5), _layer(2, 2, 0.6)]
-    result = remove_layer(remove_layer(layers, 0), 0)
-    assert result == []
-    assert len(layers) == 2  # 原列表仍在
 
 
 # ============================================================
