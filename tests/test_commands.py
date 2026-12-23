@@ -9,7 +9,8 @@
   push → undo → redo → 新 push 作废旧 redo 流程;
 - 容错:bbox 越界、patch/mask 形状不匹配均抛 ValueError。
 
-测试中所有图像统一为值域 [0, 1] 的 float32,符合项目约定。
+测试中图像统一为值域 [0, 1] 的 float32,符合项目约定;
+另有专项用例验证 uint8 target 的 dtype 在 undo/redo 后保持不变。
 """
 
 import numpy as np
@@ -225,3 +226,44 @@ def test_patch_shape_mismatch_raises():
     with pytest.raises(ValueError):
         RegionPatchCommand(np.zeros(10, np.float32), (0, 2, 0, 2),
                            np.zeros((2, 2), np.float32), np.zeros((2, 2), np.float32))
+
+
+# ---------------- uint8 target 的 dtype 保持 ----------------
+
+
+def test_region_command_preserves_uint8_target_dtype():
+    """测试 uint8 target 上 undo/redo 后 dtype 仍为 uint8,ROI 外不变。
+
+    20x30x3 的 uint8 画布,在 bbox 局部做编辑:
+    - 编辑前后 img.dtype 均为 uint8(命令写回走 numpy 赋值,不做类型提升);
+    - before/after patch 均为 uint8,构造与 undo/redo 均不改变 target dtype;
+    - ROI 外像素全程保持 0。
+    """
+    img = np.zeros((20, 30, 3), np.uint8)
+    assert img.dtype == np.uint8
+
+    bbox = (5, 12, 10, 25)  # 7 行 x 15 列 uint8 ROI
+    before = roi(img, bbox).copy()               # 全 0,uint8
+    after = np.full_like(before, 200)            # 值域 [0, 255] 内的非零编辑
+    assert before.dtype == np.uint8 and after.dtype == np.uint8
+
+    cmd = RegionPatchCommand(img, bbox, before, after, name="uint8-edit")
+
+    # 模拟编辑:局部写入 200
+    img[bbox[0]:bbox[1], bbox[2]:bbox[3]] = after
+    assert img.dtype == np.uint8
+    assert np.allclose(roi(img, bbox), 200)
+
+    cmd.undo()
+    assert img.dtype == np.uint8          # dtype 保持,不被提升为 float/uint 之外类型
+    assert np.allclose(img, 0)            # 整图回到编辑前
+    assert np.allclose(roi(img, bbox), 0)
+
+    cmd.redo()
+    assert img.dtype == np.uint8
+    assert np.allclose(roi(img, bbox), 200)
+    # ROI 外全程未被触及
+    assert np.allclose(img[0:5, :], 0)
+    assert np.allclose(img[12:, :], 0)
+    assert np.allclose(img[:, 0:10], 0)
+    assert np.allclose(img[:, 25:], 0)
